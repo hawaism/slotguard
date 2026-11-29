@@ -1,12 +1,9 @@
 # SlotGuard
 
 Dental multi-agent cancellation and chair-recovery desk. When a patient cancels at the last minute, a LangGraph team of AI agents decides who should get the slot, checking lab delivery, medical clearance, and expiring insurance before anyone is contacted, and then drafts the outreach.
-
-The full spec is the implementation plan; the approved UI mockup lives in `docs/ui-mockup.canvas.tsx`.
-
 ## Stack
 
-Next.js (App Router, TypeScript strict, Tailwind) · LangGraph.js (`StateGraph`) · `@langchain/openai` (OpenAI for testing, LiteLLM → Claude for production) · Vercel AI SDK (`createUIMessageStream` + `useChat`) · React Flow · Framer Motion · zod · Vitest.
+Next.js (App Router, TypeScript strict, Tailwind) · LangGraph.js (`StateGraph`) · `@langchain/openai` (LiteLLM → Claude for production) · Vercel AI SDK (`createUIMessageStream` + `useChat`) · React Flow · Framer Motion · zod · Vitest.
 
 ## Setup
 

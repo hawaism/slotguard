@@ -156,7 +156,10 @@ export type Outcome = { totalRevenueRescued: number; benefitsCaptured: number; p
 // ---------------------------------------------------------------------------
 
 export const TriageOutputSchema = z.object({
+  patientName: z.string().nullable().describe("Patient who cancelled, as written, or null if the note names nobody"),
   allowedProviders: z.array(z.string()).describe("Provider names or roles the note says the slot is with"),
+  treatment: z.string().nullable().describe("Treatment the cancelled patient was scheduled for, or null if not stated"),
+  cancelReason: z.string().nullable().describe("Why they cancelled, or null if not stated"),
   maxDurationMins: z.number().int().nullable().describe("Slot length in minutes, or null if not stated"),
   windowLabel: z.string().nullable().describe("Start time as written, e.g. '8am', or null"),
   triageGoal: z.string().describe("One short sentence: what kind of patient should fill this slot"),
@@ -239,7 +242,22 @@ export type Outreach = {
   templateReason: string | null;
 };
 
-export type Escalation = { message: string; reasons: string[] };
+export type Escalation = { message: string; reasons: string[]; kind: "intake" | "noEligible" };
+
+/** Result of checking the note against today's booked appointments. A miss on patient or doctor stops the run. */
+export type IntakeCheck = {
+  matched: boolean;
+  patientName: string | null;
+  providerName: string | null;
+  treatment: string | null;
+  cancelReason: string | null;
+  bookedPatient: string | null;
+  bookedProvider: string | null;
+  bookedTreatment: string | null;
+  feedback: string | null;
+  reasons: string[];
+  notes: string[];
+};
 
 export type NodeErrorEntry = { node: string; message: string };
 export type ActivityEntry = { node: string; text: string };
@@ -322,6 +340,7 @@ export type SituationData = {
   provider: Provider;
   triageParse: TriageOutput | null;
   triageMismatches: TriageMismatch[];
+  intake: IntakeCheck;
   candidates: { id: string; name: string; firstName: string; plainProcedure: string; codes: string }[];
 };
 

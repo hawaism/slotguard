@@ -3,6 +3,7 @@ import { invokeStructured } from "@/lib/llm/client";
 import type { Provider, Slot, TriageMismatch, TriageOutput } from "@/lib/schemas/slotguard";
 import { TriageOutputSchema } from "@/lib/schemas/slotguard";
 import { getAsapPool } from "@/lib/tools/asapPool";
+import { lookupBookedAppointment } from "@/lib/tools/intakeMatch";
 import { summarizeCodes } from "@/lib/tools/scoring";
 import { TRIAGE_SYSTEM, contextBlock } from "../prompts";
 import { parseNoteDeterministic } from "../templates";
@@ -73,8 +74,13 @@ export async function triageNode(state: GraphState, config: LangGraphRunnableCon
   );
 
   const slot = scenario.slot;
-  const mismatches = compareTriage(res.value, slot, scenario.provider);
-  const candidates = getAsapPool(scenario);
+  const intake = lookupBookedAppointment(res.value);
+  const mismatches = intake.matched ? compareTriage(res.value, slot, scenario.provider) : [];
+  // When the note doesn't match today's book, the run stops here: no waiting list is pulled.
+  const candidates = intake.matched ? getAsapPool(scenario) : [];
+  const intakeLog = intake.matched
+    ? `lookupBookedAppointment -> matched ${intake.bookedPatient} with ${intake.bookedProvider}${intake.notes.length ? ` (${intake.notes.length} note${intake.notes.length === 1 ? "" : "s"})` : ""}`
+    : `lookupBookedAppointment -> no match: ${intake.reasons.join(" ")}`;
 
   emit(config, {
     type: "data-tool-result",
@@ -92,6 +98,7 @@ export async function triageNode(state: GraphState, config: LangGraphRunnableCon
         provider: scenario.provider,
         triageParse: res.value,
         triageMismatches: mismatches,
+        intake,
         candidates: candidates.map((c) => ({ id: c.id, name: c.name, firstName: c.firstName, plainProcedure: c.plainProcedure, codes: summarizeCodes(c.procedureCodes) })),
       },
     },
@@ -101,12 +108,19 @@ export async function triageNode(state: GraphState, config: LangGraphRunnableCon
     slot,
     triageParse: res.usedFallback ? null : res.value,
     triageMismatches: mismatches,
+    intake,
     candidates,
     nodeErrors: res.nodeErrors,
     activityLog: [
       ...res.activityLog,
+      { node: "triage", text: intakeLog },
       ...mismatches.map((m) => ({ node: "triage", text: `Triage extracted ${m.field} = ${m.extracted}, fixture says ${m.fixture}; fixture slot used.` })),
       { node: "triage", text: `getAsapPool -> ${candidates.map((c) => c.id).join(", ") || "none"}` },
     ],
   };
+}
+
+/** Stops the run when the note doesn't match a booked patient and their doctor. */
+export function routeAfterTriage(state: GraphState): "frontDeskEscalate" | ("txMiner" | "benefitsClock" | "labGuardrail")[] {
+  return state.intake?.matched ? ["txMiner", "benefitsClock", "labGuardrail"] : "frontDeskEscalate";
 }

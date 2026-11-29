@@ -2,6 +2,7 @@ import type {
   AdvocateOutput,
   DebateTurn,
   Escalation,
+  IntakeCheck,
   OutreachOutput,
   RationaleOutput,
   ScoredRow,
@@ -19,17 +20,27 @@ export const shortProcedure = (plainProcedure: string) => plainProcedure.split("
 
 // --- Triage -----------------------------------------------------------------
 
+const TREATMENT_KEYS = ["crown prep", "deep cleaning", "cleaning", "fillings", "filling", "crown", "bridge"];
+
 export function parseNoteDeterministic(note: string): TriageOutput {
   const mins = note.match(/(\d{2,3})\s*-?\s*min/i);
   const time = note.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
   const dr = note.match(/\bdr\.?\s+([a-z]+)/i);
   const hyg = note.match(/\b([A-Z][a-z]+)\s*\((?:RDH|hygienist)\)/) ?? null;
+  const titled = note.match(/\b((?:Mrs?|Ms|Miss)\.?\s+[A-Z][a-z]+)/);
+  // Untitled names at the start of the note, e.g. "Sarah Connor cancelled ..." or "Connor cxl'd ...".
+  const leading = note.match(/^\s*([A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+)?)\s+(?:[Cc]xl|[Cc]anc|[Cc]alled|can't|cannot|won't|is\b|has\b)/);
   const allowedProviders: string[] = [];
-  if (dr) allowedProviders.push(`Dr. ${dr[1]}`);
+  if (dr) allowedProviders.push(`Dr. ${dr[1][0].toUpperCase()}${dr[1].slice(1).toLowerCase()}`);
   if (hyg) allowedProviders.push(hyg[1]);
   else if (/\b(rdh|hygien)/i.test(note)) allowedProviders.push("hygienist");
+  const treatment = TREATMENT_KEYS.find((k) => note.toLowerCase().includes(k)) ?? null;
+  const reason = note.match(/(?:—|–)\s*(.+)$/) ?? note.match(/\s-\s+(.+)$/) ?? note.match(/\bbecause\b\s+(.+)$/i);
   return {
+    patientName: titled?.[1] ?? (leading && !/^(dr|the|pt|patient)\b/i.test(leading[1]) ? leading[1] : null),
     allowedProviders,
+    treatment,
+    cancelReason: reason?.[1]?.trim() || null,
     maxDurationMins: mins ? parseInt(mins[1], 10) : null,
     windowLabel: time ? `${time[1]}${time[2] ? `:${time[2]}` : ""}${time[3].toLowerCase()}` : null,
     triageGoal: "Fill the open chair with a waiting-list patient who fits the slot and can safely be treated today.",
@@ -277,11 +288,21 @@ export function outreachTemplate(ctx: OutreachCtx): OutreachOutput {
 
 export function escalationTemplate(rows: ScoredRow[], slotStart: string): Escalation {
   if (rows.length === 0) {
-    return { message: "Nobody on the waiting list fits this slot. The front desk should offer it to emergency patients instead.", reasons: [] };
+    return { kind: "noEligible", message: "Nobody on the waiting list fits this slot. The front desk should offer it to emergency patients instead.", reasons: [] };
   }
   const reasons = rows.map((r) => `${r.vetoPlain ?? `${r.firstName} can't be treated safely today`}.`);
   return {
+    kind: "noEligible",
     message: `Nobody on the waiting list can safely take the ${slotStart} slot. ${reasons.join(" ")} The front desk should offer it to emergency patients instead.`,
     reasons,
+  };
+}
+
+/** Feedback for the front desk when the note doesn't match a booked patient and their doctor. */
+export function intakeEscalationTemplate(intake: IntakeCheck): Escalation {
+  return {
+    kind: "intake",
+    message: intake.feedback ?? "SlotGuard couldn't match this note to today's schedule. Please check the patient and doctor, then send it again.",
+    reasons: intake.reasons,
   };
 }

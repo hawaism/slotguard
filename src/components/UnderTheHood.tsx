@@ -1,14 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import type { Preset } from "@/lib/fixtures/presets";
 import type { NodeName } from "@/lib/schemas/slotguard";
-import { BENEFIT_WEIGHT, URGENCY_WEIGHT, validateVerdict } from "@/lib/tools/scoring";
+import { BENEFIT_WEIGHT, URGENCY_WEIGHT } from "@/lib/tools/scoring";
 import { fmtScore, fmtUSD, pct } from "@/lib/tools/money";
 import { NODE_META, SMART_TIER_NODES } from "@/lib/ui/nodeMeta";
 import { rowById, type RunView } from "@/lib/ui/runView";
 import { RunModeBadge } from "./RunModeBadge";
-import { Callout, Collapsible, Dot, Table, selectCls } from "./ui";
+import { Collapsible, Dot, Table } from "./ui";
 
 type LogLine = { tone: "danger" | "success" | "warning" | "info"; text: string };
 
@@ -18,6 +17,7 @@ export function technicalLog(view: RunView): LogLine[] {
   if (s) {
     const p = s.triageParse;
     out.push({ tone: "info", text: `triage: parsed ${p ? `${p.maxDurationMins ?? "?"} min, ${p.windowLabel ?? "?"}, providers [${p.allowedProviders.join(", ")}]` : "(fallback parse)"}; ${view.tools.getAsapPool?.summary ?? ""}` });
+    if (s.intake) out.push({ tone: s.intake.matched ? "success" : "danger", text: `lookupBookedAppointment: ${s.intake.matched ? `matched ${s.intake.bookedPatient} / ${s.intake.bookedProvider}` : `no match (${s.intake.reasons.join(" ")})`}` });
     for (const m of s.triageMismatches) out.push({ tone: "warning", text: `Triage extracted ${m.field} = ${m.extracted}, fixture says ${m.fixture}; fixture slot used.` });
   }
   for (const t of ["priceTxPlans", "evaluateBenefitClock", "checkLabAndClinicalSafety"] as const) {
@@ -44,46 +44,6 @@ export function technicalLog(view: RunView): LogLine[] {
   if (view.escalation) out.push({ tone: "warning", text: "frontDeskEscalate: template, 0 LLM calls" });
   for (const e of view.errors) out.push({ tone: "danger", text: `${e.node}: ${e.message} (withFallback)` });
   return out;
-}
-
-function NearTieSandbox({ view }: { view: RunView }) {
-  const r = view.ranking!;
-  const [pick, setPick] = useState(view.verdict?.winnerCandidateId ?? r.rank1Id ?? "");
-  const [cites, setCites] = useState(true);
-  const eligible = r.rows.filter((x) => !x.vetoed);
-  const rank1 = rowById(view, r.rank1Id);
-  if (!rank1) return null;
-  const turnFor = [...view.debate].reverse().find((t) => t.candidateId === pick && t.valid);
-  const result = validateVerdict(
-    { winnerCandidateId: pick, citedTurn: cites && turnFor ? { side: turnFor.side, round: turnFor.round } : null },
-    eligible,
-    view.debate,
-  );
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="text-sm font-semibold">Try the near-tie rule (simulates the senior AI&apos;s output)</div>
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>Senior AI picks</span>
-        <select className={`${selectCls} w-auto max-w-full`} value={pick} onChange={(e) => setPick(e.target.value)}>
-          {r.rows.map((x) => (
-            <option key={x.candidateId} value={x.candidateId}>
-              {x.name}: {x.vetoed ? "blocked" : x.candidateId === r.rank1Id ? "rules' top pick" : `${pct(x.score, rank1.score)} of top score`}
-            </option>
-          ))}
-        </select>
-        <label className="flex min-h-11 items-center gap-2">
-          <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={cites} onChange={(e) => setCites(e.target.checked)} /> cites a supporting argument
-        </label>
-      </div>
-      <Callout tone={result.accepted ? "success" : "warning"}>
-        {result.accepted
-          ? result.isOverride
-            ? `Accepted: inside the 5% near-tie zone (floor ${fmtScore(r.bandFloor)}) with a matching citation.`
-            : "Accepted: the senior AI agreed with the rules' top pick."
-          : `Rejected (${result.fallbackReason}): SlotGuard falls back to the rules' top pick, ${rank1.name}.`}
-      </Callout>
-    </div>
-  );
 }
 
 export function UnderTheHood({ view, preset, modified, clientElapsedMs }: { view: RunView; preset: Preset; modified: boolean; clientElapsedMs: number | null }) {
@@ -130,8 +90,6 @@ export function UnderTheHood({ view, preset, modified, clientElapsedMs }: { view
             rowClass={r.rows.map((x) => (x.vetoed ? "text-bad" : x.candidateId === winnerId ? "text-accent" : undefined))}
           />
         </div>
-
-        {view.verdict && winnerId ? <NearTieSandbox key={view.verdict.winnerCandidateId} view={view} /> : null}
 
         {winnerId && !modified ? (
           <p className="text-xs text-subtle">

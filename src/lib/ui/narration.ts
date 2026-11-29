@@ -15,7 +15,14 @@ export function buildNarration(view: RunView): Entry[] {
   const done = (n: NodeName) => view.status[n]?.status === "done";
   const s = view.situation;
 
-  if (done("triage") && s) {
+  const intake = s?.intake;
+  if (done("triage") && s && intake && !intake.matched) {
+    out.push({ node: "triage", tone: "danger", text: `Couldn't match the note to today's schedule. ${intake.reasons.join(" ")}` });
+  } else if (done("triage") && s) {
+    if (intake?.matched) {
+      out.push({ node: "triage", tone: "success", text: `Confirmed ${intake.bookedPatient} was booked with ${intake.bookedProvider} for a ${intake.bookedTreatment}${intake.cancelReason ? ` (cancelled: ${intake.cancelReason})` : ""}.` });
+      for (const n of intake.notes) out.push({ node: "triage", tone: "warning", text: n });
+    }
     out.push({
       node: "triage",
       tone: "info",
@@ -90,7 +97,12 @@ export function buildNarration(view: RunView): Entry[] {
   if (done("outreachCopy") && view.outreach) {
     out.push({ node: "outreachCopy", tone: "success", text: `Drafted a ready-to-send text message to ${firstNameOf(view, view.outreach.winnerCandidateId)} and a call script for the front desk.` });
   }
-  if (done("frontDeskEscalate")) out.push({ node: "frontDeskEscalate", tone: "warning", text: "Handed the slot back to the front desk with the reasons." });
+  if (done("frontDeskEscalate"))
+    out.push({
+      node: "frontDeskEscalate",
+      tone: "warning",
+      text: view.escalation?.kind === "intake" ? "Sent feedback to the front desk so they can correct the note." : "Handed the slot back to the front desk with the reasons.",
+    });
 
   for (const e of view.errors) out.push({ node: e.node as NodeName, tone: "warning", text: `${NODE_META[e.node as NodeName]?.label ?? e.node}: ${e.message} A safe fallback was used.` });
   return out;

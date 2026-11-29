@@ -1,6 +1,6 @@
 import { END, START, StateGraph } from "@langchain/langgraph";
 import { SlotGuardState } from "./state";
-import { triageNode } from "./nodes/triage";
+import { routeAfterTriage, triageNode } from "./nodes/triage";
 import { txMinerNode } from "./nodes/txMiner";
 import { benefitsClockNode } from "./nodes/benefitsClock";
 import { labGuardrailNode } from "./nodes/labGuardrail";
@@ -28,9 +28,7 @@ export function buildWorkflow() {
     .addNode("outreachCopy", outreachCopyNode)
     .addNode("frontDeskEscalate", frontDeskEscalateNode)
     .addEdge(START, "triage")
-    .addEdge("triage", "txMiner")
-    .addEdge("triage", "benefitsClock")
-    .addEdge("triage", "labGuardrail")
+    .addConditionalEdges("triage", routeAfterTriage, ["txMiner", "benefitsClock", "labGuardrail", "frontDeskEscalate"])
     .addEdge(["txMiner", "benefitsClock", "labGuardrail"], "rankEligible")
     .addConditionalEdges("rankEligible", routeAfterRank, [
       "productionAdvocateOpen",

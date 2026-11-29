@@ -109,10 +109,16 @@ const ROUTE_NODES: Record<string, NodeName[]> = {
 };
 const HEAD: NodeName[] = ["triage", "txMiner", "benefitsClock", "labGuardrail", "rankEligible"];
 
+/** True when the Intake agent couldn't match the note to today's book, so the run stopped after Intake. */
+export function intakeStopped(view: RunView): boolean {
+  return view.situation?.intake?.matched === false || view.escalation?.kind === "intake";
+}
+
 export function nodeStatus(view: RunView, node: NodeName): NodeStatus {
   const s = view.status[node];
   if (s?.status === "done") return "done";
   if (s?.status === "running") return "running";
+  if (intakeStopped(view)) return node === "triage" || node === "frontDeskEscalate" ? "idle" : "skipped";
   const route = view.ranking?.route;
   if (route && !HEAD.includes(node) && !ROUTE_NODES[route].includes(node)) return "skipped";
   return "idle";

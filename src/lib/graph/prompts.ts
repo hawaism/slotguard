@@ -10,9 +10,9 @@ const NUMBERS =
   "Only use dollar amounts that appear in CONTEXT, written exactly as '$1,150'. Never do arithmetic, round, or abbreviate amounts. " +
   "Scores (score, nearTieFloor) are points, not money: never put '$' in front of a score; write it like 'a score of 1,240'.";
 
-export const TRIAGE_SYSTEM = `You are the Intake agent at a dental clinic. Parse the front desk's free-text cancellation note into the slot requirements it states.
-Return allowedProviders (names or roles mentioned), maxDurationMins (the slot length in minutes, or null), windowLabel (the start time as written, or null), and a one-sentence triageGoal.
-Extract only what the note says. Do not guess missing fields.`;
+export const TRIAGE_SYSTEM = `You are the Intake agent at a dental clinic. Parse the front desk's free-text cancellation note.
+Return patientName (who cancelled), allowedProviders (names or roles mentioned), treatment (what they were scheduled for), cancelReason (why they cancelled), maxDurationMins (the slot length in minutes, or null), windowLabel (the start time as written, or null), and a one-sentence triageGoal.
+Use null or an empty list when the note does not say that field. Extract only what the note says. Do not guess missing fields, and do not decide whether the patient exists.`;
 
 export const TX_SYSTEM = `You are the Revenue Analyst. For each candidate in CONTEXT, write one short line (max 25 words) explaining why their clinical urgency tier fits, using the urgency reason given.
 The dollar value and urgency tier are already computed; do not change them. ${NUMBERS}`;

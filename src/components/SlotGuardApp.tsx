@@ -9,9 +9,9 @@ import { PATIENTS } from "@/lib/fixtures/syntheticClinic";
 import { NOTE_MAX_CHARS, type NodeName, type SlotGuardUIMessage } from "@/lib/schemas/slotguard";
 import { buildNarration } from "@/lib/ui/narration";
 import { STEP_NODES, stepsFor } from "@/lib/ui/nodeMeta";
-import { deriveRunView } from "@/lib/ui/runView";
+import { deriveRunView, intakeStopped } from "@/lib/ui/runView";
 import { draftFor, isModified, toOverrides, type WhatIfDraft } from "@/lib/ui/whatIf";
-import { AgentFlowchart } from "./AgentFlowchart";
+import { AgentFlowchart, FEEDBACK_ID } from "./AgentFlowchart";
 import { DebatePanel } from "./DebatePanel";
 import { DecisionBanner } from "./DecisionBanner";
 import { OutreachPanel } from "./OutreachPanel";
@@ -35,6 +35,9 @@ function parseRequestError(err: Error): string {
     return err.message || "The run failed.";
   }
 }
+
+/** Pause after the Front Desk step finishes before scrolling to its feedback card. */
+const FEEDBACK_JUMP_DELAY_MS = 1500;
 
 function scrollToSection(id: string, focus = false) {
   const el = document.getElementById(id);
@@ -71,7 +74,7 @@ export function SlotGuardApp() {
   const invalidDraft = !draft || draft.note.length > NOTE_MAX_CHARS || draft.note.trim() === "" || draft.candidateIds.length === 0;
   const canRun = preset !== null && !invalidDraft && !running;
 
-  const steps = stepsFor(view.ranking?.route ?? null);
+  const steps = stepsFor(intakeStopped(view) ? "intake" : (view.ranking?.route ?? null));
   const stepsDone = steps.filter((k) => STEP_NODES[k].every((n) => view.status[n]?.status === "done")).length;
   const working = (Object.values(view.status) ?? []).filter((s) => s?.status === "running").map((s) => s!.node);
 
@@ -80,13 +83,23 @@ export function SlotGuardApp() {
   // "armed" when Run is clicked, "running" once that run is streaming; stopping the previous run
   // in between must not trigger the jump.
   const decisionJump = useRef<"armed" | "running" | null>(null);
+  const frontDeskDone = view.status.frontDeskEscalate?.status === "done";
   useEffect(() => {
     if (running && decisionJump.current === "armed") decisionJump.current = "running";
-    else if (!running && decisionJump.current === "running") {
+    // Front-desk runs are handled by the delayed jump below.
+    else if (!running && !frontDeskDone && decisionJump.current === "running") {
       decisionJump.current = null;
       scrollToSection("decision", true);
     }
-  }, [running]);
+  }, [running, frontDeskDone]);
+  // Once the flow lands on Front Desk, let the user see it light up, then jump to the feedback card.
+  // A new run resets frontDeskDone, which cancels a pending jump.
+  useEffect(() => {
+    if (!frontDeskDone || decisionJump.current !== "running") return;
+    decisionJump.current = null;
+    const t = window.setTimeout(() => scrollToSection(FEEDBACK_ID, true), FEEDBACK_JUMP_DELAY_MS);
+    return () => window.clearTimeout(t);
+  }, [frontDeskDone]);
 
   const heroSlot: HeroSlot = useMemo(() => {
     const s = buildScenario(preset ?? PRESETS[0]);

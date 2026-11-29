@@ -94,6 +94,48 @@ describe("routing", () => {
     expect(sonnet(calls)).toBe(0);
   });
 
+  it("intake: unknown patient stops after Intake with front-desk feedback (1 call)", async () => {
+    const { state, calls } = await run(scenarioFor("A", { note: "Mrs. Connor cxl'd her 8am crown prep w/ Dr. Mitchell, 90 min — out of town" }));
+    expect(state.intake.matched).toBe(false);
+    expect(state.escalation.kind).toBe("intake");
+    expect(state.escalation.message).toContain("No patient named Mrs. Connor is booked today");
+    expect(state.candidates).toEqual([]);
+    expect(state.ranking).toBeUndefined();
+    expect(state.verdict).toBeUndefined();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("intake: right patient, wrong doctor stops with feedback", async () => {
+    const { state, calls } = await run(scenarioFor("A", { note: "Mrs. Williams cxl'd her 8am crown prep w/ Dr. Patel, 90 min — has a fever" }));
+    expect(state.intake.matched).toBe(false);
+    expect(state.intake.bookedProvider).toBe("Dr. Mitchell");
+    expect(state.escalation.kind).toBe("intake");
+    expect(state.escalation.message).toContain("booked with Dr. Mitchell");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("intake: note with a doctor but no patient asks for the name without saying 'null'", async () => {
+    const { state } = await run(scenarioFor("A", { note: "8am crown prep w/ Dr. Mitchell, 90 min — out of town" }));
+    expect(state.intake.matched).toBe(false);
+    expect(state.intake.reasons).toContain("The note doesn't name the patient.");
+    expect(state.escalation.message).not.toContain("null");
+  });
+
+  it("intake: full untitled name matches and the run continues; missing reason is noted", async () => {
+    const { state } = await run(scenarioFor("A", { note: "Patricia Williams cxl'd her 8am crown prep w/ Dr. Mitchell, 90 min" }));
+    expect(state.intake.matched).toBe(true);
+    expect(state.intake.notes).toContain("The note doesn't say why the appointment was cancelled.");
+    expect(state.ranking.route).toBe("debate");
+  });
+
+  it("intake: preset notes match today's book", async () => {
+    for (const p of PRESETS) {
+      const { state } = await run(buildScenario(p));
+      expect(state.intake.matched).toBe(true);
+      expect(state.intake.notes).toEqual([]);
+    }
+  });
+
   it("Preset A date override (2026-11-15) flips rank 1 to P-317", async () => {
     const { state } = await run(scenarioFor("A", { asOfDate: "2026-11-15" }));
     expect(state.scenario.scenarioModified).toBe(true);
@@ -201,10 +243,19 @@ describe("fallbacks and code checks", () => {
   it("a triage mismatch keeps the fixture slot and candidates", async () => {
     const { state } = await run(scenarioFor("A"), {
       overrides: {
-        triage_parse: () => ({ allowedProviders: ["Dr. Nguyen"], maxDurationMins: 45, windowLabel: "10am", triageGoal: "fill it" }),
+        triage_parse: () => ({
+          patientName: "Mrs. Williams",
+          allowedProviders: ["Dr. Mitchell"],
+          treatment: "crown prep",
+          cancelReason: "has a fever",
+          maxDurationMins: 45,
+          windowLabel: "10am",
+          triageGoal: "fill it",
+        }),
       },
     });
-    expect(state.triageMismatches.map((m) => m.field).sort()).toEqual(["durationMins", "provider", "startTime"]);
+    expect(state.intake.matched).toBe(true);
+    expect(state.triageMismatches.map((m) => m.field).sort()).toEqual(["durationMins", "startTime"]);
     expect(state.slot.durationMins).toBe(90);
     expect(state.candidates.map((c) => c.id)).toEqual(["P-104", "P-209", "P-317"]);
     expect(state.activityLog.some((a) => a.text.startsWith("Triage extracted durationMins = 45 min, fixture says 90 min"))).toBe(true);

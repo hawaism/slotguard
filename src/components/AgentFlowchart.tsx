@@ -242,6 +242,22 @@ function DetailBox({ view, selected, started, running, narration, working }: { v
   );
 }
 
+/** One labelled field the Intake agent read from the note. Flagged fields are the reason the run stopped. */
+function IntakeField({ label, value, booked, flagged = false }: { label: string; value: string | null; booked?: string | null; flagged?: boolean }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span className={`text-[11px] font-semibold tracking-wide uppercase ${flagged ? "text-warn" : "text-muted"}`}>{label}</span>
+      <span className={`text-sm break-words ${flagged ? "font-semibold text-warn" : value ? "font-medium text-foreground" : "text-muted italic"}`}>
+        {value ?? "Not stated"}
+      </span>
+      {flagged && booked ? <span className="text-xs text-muted">Booked: {booked}</span> : null}
+    </div>
+  );
+}
+
+/** Anchor for the front-desk feedback card; the app scrolls here when the Front Desk step finishes. */
+export const FEEDBACK_ID = "front-desk-feedback";
+
 function Outcome({ view }: { view: RunView }) {
   const v = view.verdict;
   const winner = rowById(view, v?.winnerCandidateId);
@@ -256,9 +272,28 @@ function Outcome({ view }: { view: RunView }) {
       </div>
     );
   }
+  if (view.escalation?.kind === "intake" && view.status.frontDeskEscalate?.status === "done") {
+    const intake = view.situation?.intake;
+    return (
+      <div id={FEEDBACK_ID} tabIndex={-1} role="status" className="pop-slow flex scroll-mt-32 flex-col gap-2 rounded-[var(--r-md)] border-[1.5px] border-warn bg-warn-bg p-5 outline-none">
+        <div className="text-xs font-semibold tracking-wide text-warn uppercase">Note doesn&apos;t match the schedule</div>
+        <div className="text-lg font-semibold">Feedback sent to the front desk</div>
+        <p className="text-sm">{view.escalation.message}</p>
+        {intake ? (
+          <div className="flex flex-wrap gap-x-10 gap-y-3 border-y border-warn/30 py-3">
+            <IntakeField label="Patient" value={intake.patientName} booked={intake.bookedPatient} flagged={!intake.bookedPatient} />
+            <IntakeField label="Doctor" value={intake.providerName} booked={intake.bookedProvider} flagged={!!intake.bookedPatient} />
+            <IntakeField label="Treatment" value={intake.treatment} booked={intake.bookedTreatment} />
+            <IntakeField label="Cancel reason" value={intake.cancelReason} />
+          </div>
+        ) : null}
+        <p className="text-xs text-muted">No waiting-list patients were contacted. Fix the note under &ldquo;Change the facts&rdquo; and run again.</p>
+      </div>
+    );
+  }
   if (view.escalation && view.status.frontDeskEscalate?.status === "done") {
     return (
-      <div role="status" className="pop-slow flex flex-col gap-1 rounded-[var(--r-md)] border-[1.5px] border-warn bg-warn-bg p-5">
+      <div id={FEEDBACK_ID} tabIndex={-1} role="status" className="pop-slow flex scroll-mt-32 flex-col gap-1 rounded-[var(--r-md)] border-[1.5px] border-warn bg-warn-bg p-5 outline-none">
         <div className="text-xs font-semibold tracking-wide text-warn uppercase">No safe match</div>
         <div className="text-lg font-semibold">Handed back to the front desk</div>
         <p className="text-sm text-muted">{view.escalation.message}</p>

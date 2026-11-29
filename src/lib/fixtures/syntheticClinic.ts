@@ -102,6 +102,35 @@ export const LAB_CASES: Record<string, LabCase> = {
   },
 };
 
+/** Appointments already on today's book. The cancelling patient is looked up here, not on the waiting list. */
+export type BookedAppointment = {
+  id: string;
+  patientName: string;
+  lastName: string;
+  providerId: string;
+  treatment: string;
+  treatmentKeys: string[];
+};
+
+export const BOOKED_APPOINTMENTS: BookedAppointment[] = [
+  {
+    id: "appt-williams",
+    patientName: "Patricia Williams",
+    lastName: "Williams",
+    providerId: "dr-mitchell",
+    treatment: "crown prep",
+    treatmentKeys: ["crown prep", "crown"],
+  },
+  {
+    id: "appt-jones",
+    patientName: "David Jones",
+    lastName: "Jones",
+    providerId: "jessica-taylor",
+    treatment: "cleaning",
+    treatmentKeys: ["cleaning", "prophy"],
+  },
+];
+
 export const SLOTS: Record<string, Slot> = {
   "slot-am-mitchell": {
     id: "slot-am-mitchell",

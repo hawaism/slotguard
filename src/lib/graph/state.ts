@@ -9,6 +9,7 @@ import type {
   DebateTurn,
   Escalation,
   FallbackReason,
+  IntakeCheck,
   NodeErrorEntry,
   Outcome,
   Outreach,
@@ -45,6 +46,7 @@ export const SlotGuardState = Annotation.Root({
   slot: Annotation<Slot>,
   triageParse: Annotation<TriageOutput | null>,
   triageMismatches: Annotation<TriageMismatch[]>,
+  intake: Annotation<IntakeCheck>,
   candidates: Annotation<CandidateProfile[]>,
 
   // one specialist each

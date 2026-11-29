@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
+import { denyUnlessUnlocked } from "@/lib/auth/passcode";
 import { LlmConfigError, describeProvider, readLlmConfig } from "@/lib/llm/env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Config check only: no LLM call, never returns key values or base URLs. */
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = await denyUnlessUnlocked(req);
+  if (denied) return denied;
+
   try {
     const cfg = readLlmConfig();
     return NextResponse.json({

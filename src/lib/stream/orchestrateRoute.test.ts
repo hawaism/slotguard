@@ -1,5 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/orchestrate/route";
+import { ACCESS_COOKIE, issueToken } from "@/lib/auth/passcode";
+
+const TEST_PASSCODE = "route-test-passcode";
+let accessCookie = "";
+beforeAll(async () => {
+  accessCookie = `${ACCESS_COOKIE}=${encodeURIComponent(await issueToken(TEST_PASSCODE))}`;
+});
+beforeEach(() => vi.stubEnv("APP_PASSCODE", TEST_PASSCODE));
 
 vi.mock("@/lib/llm/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/llm/client")>();
@@ -10,7 +18,7 @@ vi.mock("@/lib/llm/client", async (importOriginal) => {
 function req(body: unknown, headers: Record<string, string> = {}) {
   return new Request("http://localhost/api/orchestrate", {
     method: "POST",
-    headers: { "content-type": "application/json", ...headers },
+    headers: { "content-type": "application/json", cookie: accessCookie, ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }

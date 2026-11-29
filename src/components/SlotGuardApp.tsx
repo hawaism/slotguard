@@ -28,7 +28,13 @@ const transport = new DefaultChatTransport<SlotGuardUIMessage>({ api: "/api/orch
 
 function parseRequestError(err: Error): string {
   try {
-    const j = JSON.parse(err.message) as { error?: string; issues?: string[] };
+    const j = JSON.parse(err.message) as { error?: string; issues?: string[]; locked?: boolean };
+    if (j.locked) {
+      // Passcode cookie expired or was revoked: full navigation back to the unlock screen, which the proxy serves.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/unlock");
+      return j.error ?? "Enter the demo passcode to continue.";
+    }
     const issues = j.issues?.length ? ` (${j.issues.join("; ")})` : "";
     return `${j.error ?? "The run failed."}${issues}`;
   } catch {

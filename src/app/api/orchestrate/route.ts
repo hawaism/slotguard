@@ -1,4 +1,5 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import { denyUnlessUnlocked } from "@/lib/auth/passcode";
 import { getPreset } from "@/lib/fixtures/presets";
 import { buildScenario, validateOverrides } from "@/lib/fixtures/scenario";
 import { LlmConfigError, describeProvider, readLlmConfig, type LlmConfig } from "@/lib/llm/env";
@@ -22,6 +23,9 @@ function sanitizedStreamError(err: unknown): string {
 }
 
 export async function POST(req: Request) {
+  const denied = await denyUnlessUnlocked(req);
+  if (denied) return denied;
+
   let body: unknown;
   try {
     body = await req.json();

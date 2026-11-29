@@ -15,7 +15,13 @@ npm run dev
 
 `.env.example` defaults to `LLM_PROVIDER=litellm` with every value empty, so runs fail closed with a clear config error until real values are filled in. Set `LLM_PROVIDER=openai` and `OPENAI_*` to test with OpenAI; set `LLM_PROVIDER=litellm` and `LITELLM_*` for Claude. `GET /api/health` reports whether the active provider is configured and its label and models (it never returns key values or base URLs).
 
-Every run is live, with no access lock: anyone who can open the app can trigger real AI calls. The provider spend cap is the only protection.
+### Passcode gate (protects the LLM budget)
+
+`APP_PASSCODE` is required in every environment, including `npm run dev`. `src/proxy.ts` sends every page to `/unlock` and answers every API route with `401` until the visitor enters the passcode. `/api/orchestrate` and `/api/health` also check access themselves, so the proxy is not the only defense. A correct passcode sets an `HttpOnly` signed cookie that lasts 12 hours. Changing `APP_PASSCODE` signs everyone out. Each IP gets 8 wrong guesses per 15 minutes (counted in memory, per server instance).
+
+If `APP_PASSCODE` is empty, the whole app stays locked (fails closed) and `/unlock` explains what to set. Tests sign their own cookie with a test passcode, so `npm test` needs no setup.
+
+Keep a spend cap on the provider key too: the passcode limits who can run the app, and the cap limits how much any one person can spend.
 
 ## Scripts
 

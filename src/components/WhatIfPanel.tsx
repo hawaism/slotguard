@@ -2,7 +2,7 @@
 
 import type { Preset } from "@/lib/fixtures/presets";
 import { LAB_CASES, PATIENTS } from "@/lib/fixtures/syntheticClinic";
-import { NOTE_MAX_CHARS, type LabStatus } from "@/lib/schemas/slotguard";
+import type { LabStatus } from "@/lib/schemas/slotguard";
 import { DATE_OPTIONS, LAB_OPTIONS, type WhatIfDraft } from "@/lib/ui/whatIf";
 import { Collapsible, Pill, selectCls } from "./ui";
 
@@ -21,7 +21,6 @@ export function WhatIfPanel({
   onChange: (d: WhatIfDraft) => void;
   onRestore: () => void;
 }) {
-  const tooLong = draft.note.length > NOTE_MAX_CHARS;
   const dateOptions = DATE_OPTIONS.some((o) => o.value === draft.asOfDate) ? DATE_OPTIONS : [...DATE_OPTIONS, { value: draft.asOfDate, label: draft.asOfDate }];
 
   return (
@@ -94,20 +93,6 @@ export function WhatIfPanel({
             {draft.candidateIds.length === 0 ? <span className="text-xs text-bad">Keep at least one patient on the list.</span> : null}
           </fieldset>
         </div>
-        <label className="flex flex-col gap-1.5">
-          <span className="flex text-sm">
-            What the front desk typed (the AI reads this)
-            <span className={`ml-auto text-xs ${tooLong ? "text-bad" : "text-subtle"}`}>
-              {draft.note.length}/{NOTE_MAX_CHARS}
-            </span>
-          </span>
-          <textarea
-            rows={2}
-            className="w-full rounded-[var(--r-sm)] border border-line-strong bg-surface-2 px-4 py-3 font-mono text-sm text-foreground"
-            value={draft.note}
-            onChange={(e) => onChange({ ...draft, note: e.target.value })}
-          />
-        </label>
         {modified ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted">You changed the facts, so this preset&apos;s expected result no longer applies.</span>

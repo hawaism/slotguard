@@ -1,3 +1,4 @@
+import { Logo } from "./Logo";
 import { btn } from "./ui";
 
 const LINKS = [
@@ -13,9 +14,8 @@ export function SiteNav() {
         aria-label="Main"
         className="pointer-events-auto mx-auto flex max-w-[1368px] flex-wrap items-center gap-x-5 gap-y-1 rounded-[28px] border border-line bg-surface py-2 pr-3 pl-[22px]"
       >
-        <a href="#top" className="flex min-h-11 items-center gap-2.5 text-[17px] font-semibold">
-          <span aria-hidden="true" className="breathe inline-block h-2.5 w-2.5 rounded-full bg-accent" />
-          SlotGuard
+        <a href="#top" className="flex min-h-11 items-center">
+          <Logo />
         </a>
         <ul className="flex flex-wrap items-center gap-x-5 text-sm">
           {LINKS.map((l) => (
